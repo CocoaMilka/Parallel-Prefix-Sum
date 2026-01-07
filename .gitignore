@@ -1,0 +1,10 @@
+# Mac shit
+.DS_Store
+
+# Vim swap files
+*.swp
+
+# Binaries
+out
+*.o
+
