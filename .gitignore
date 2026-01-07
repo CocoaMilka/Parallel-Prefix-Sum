@@ -5,6 +5,6 @@
 *.swp
 
 # Binaries
-out
+a.out
 *.o
 

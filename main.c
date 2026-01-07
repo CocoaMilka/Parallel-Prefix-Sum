@@ -1,3 +1,27 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <mpi.h>
+
+void prefix_transformed_loops(int* in, int in_length, int** outp, int block_size);
+
+int main(int argc, char* argv[])
+{
+	// MPI init
+	int my_rank, p, source, dest, tag=0;
+	
+	MPI_Init(&argc, &argv);
+	MPI_Comm_rank(MPI_COMM_WORLD, &my_rank);
+	MPI_Comm_size(MPI_COMM_WORLD, &p);
+
+	MPI_Status status;
+
+	// call prefix sum
+
+	MPI_Finalize();
+	return 0;
+} 
+
+
 void prefix_transformed_loops(int* in, int in_length, int** outp, int block_size) 
 {
 	int block_count = in_length / block_size; // Assumption for simplification in this 
@@ -36,5 +60,5 @@ void prefix_transformed_loops(int* in, int in_length, int** outp, int block_size
 	
 	*outp = out;
 	free(block_sum);
-	free(block_prefix)
+	free(block_prefix);
 }
