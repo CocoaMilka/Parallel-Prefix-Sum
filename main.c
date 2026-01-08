@@ -21,7 +21,7 @@ int main(int argc, char* argv[])
 	// Array init
 	int* nums = NULL;
 	int nums_size = 12;
-	int block_size = nums_size / p;
+	int block_size = nums_size / p; // assuming evenly distributable for simplicity
 	
 	// Receive buffer
 	int* block_buffer = malloc(block_size * sizeof(int)); // have to allocate before scatter!! 
@@ -33,6 +33,10 @@ int main(int argc, char* argv[])
 		srand(time(NULL));
 		for (int i = 0; i < nums_size; i++)
 			nums[i] = rand() % 10;
+		
+		for (int i = 0; i < nums_size; i++)
+			printf(" %d ", nums[i]);
+		printf("\n");
 	}
 
 	// Distribute array to other processors
@@ -47,13 +51,80 @@ int main(int argc, char* argv[])
 		MPI_COMM_WORLD
 	 );
 
+	// Step 1: Calculate sum of each block (parallel)
+	int block_sum = 0;
+	for (int i = 0; i < block_size; i++)
+		block_sum += block_buffer[i];
+
+	// Gather results to root
+	int* block_sums = NULL;
+	if (my_rank == 0)
+		block_sums = malloc(p*sizeof(int));
+	
+	MPI_Gather(
+		&block_sum,			// Address of data to send
+		1,					// number of elements to send back (1 because sum)
+		MPI_INT,			// type of sent item
+		block_sums,			// receive buffer
+		1,					// number of elements to receive
+		MPI_INT,			// type of received item
+		0,					// root process rank
+		MPI_COMM_WORLD
+	);
+
+	// Step 2: Calculate prefix sum of block sums (sequential)
+	int* block_prefix = NULL;
+	if (my_rank == 0)
+	{
+		prefix_sum_sequential(block_sums, p, &block_prefix);
+		
+		for (int i = 0; i < p; i++)
+			printf(" %d  ", block_prefix[i]);
+		printf("\n");
+	}
+
+	// Step 3: Calculate prefix sum of blocks (parallel)
+	int* prefix_sum_block = malloc(block_size*sizeof(int));	
+	MPI_Scatter(
+		block_prefix,			// Address of array to send
+		1,						// each process gets the prefix sum of the sum of blocks
+		MPI_INT,				// type of sent item
+		prefix_sum_block,		// Receive buffer
+		1,						// number of elements to receive
+		MPI_INT,				// type of recieved item
+		0,						// root process rank
+		MPI_COMM_WORLD
+	);
+
+	// Calculate prefix sum for each block
+	for (int i = 1; i < block_size; i++)
+		prefix_sum_block[i] = prefix_sum_block[i-1] + block_buffer[i-1]; 
 
 	// Output array
 	int* output_parallel = NULL;	
 	int* output_sequential = NULL;
 
-	// Call prefix
+	if (my_rank == 0)
+	{
+		output_parallel = malloc(nums_size*sizeof(int));
+		output_sequential = malloc(nums_size*sizeof(int));
+	}
 
+	// Put array back together
+	MPI_Gather(
+		prefix_sum_block,
+		block_size,
+		MPI_INT,
+		output_parallel,
+		block_size,
+		MPI_INT,
+		0,
+		MPI_COMM_WORLD	
+	);
+	
+	if (my_rank == 0)
+		for (int i = 0; i < nums_size; i++)
+			printf("%d ", output_parallel[i]);
 	// Check
 	//for (int i = 0; i < nums_size; i++)
 	//{
